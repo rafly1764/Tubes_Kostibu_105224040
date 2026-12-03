@@ -29,18 +29,36 @@ export default function FormLogin() {
   };
 
   return (
-    <form onSubmit={handleLogin} className="flex flex-col gap-2">
+    <form onSubmit={handleLogin} className="flex flex-col gap-1">
       {errorMsg && (
-        <div className="p-3 mb-2 bg-red-50 text-red-700 text-sm rounded-md border border-red-200">
+        <div
+          role="alert"
+          className="p-3.5 mb-3 bg-rose-50 text-rose-700 text-sm font-medium rounded-xl border border-rose-200"
+        >
           {errorMsg}
         </div>
       )}
 
-      <InputText label="Username" type="text" id="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-      <InputText label="Kata Sandi" type="password" id="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <InputText
+        label="Username"
+        type="text"
+        id="username"
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
+      />
+      <InputText
+        label="Kata Sandi"
+        type="password"
+        id="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
 
-      <button type="submit" className="mt-4 w-full bg-emerald-600 text-white font-bold py-2 px-4 rounded-md hover:bg-emerald-700 transition">
-        Masuk
+      <button
+        type="submit"
+        className="mt-3 w-full bg-emerald-600 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs hover:bg-emerald-700 active:scale-[0.99] transition-all cursor-pointer"
+      >
+        Masuk ke Dasbor
       </button>
     </form>
   );

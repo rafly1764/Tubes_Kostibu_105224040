@@ -1,0 +1,191 @@
+openapi: 3.1.0
+info:
+  title: Katalog Kosibu API
+  version: 0.3.0
+  description: API produk praktikum Kosibu. Semua galat memakai Problem Details (RFC 9457).
+  license: { name: MIT, identifier: MIT }
+servers:
+  - url: http://localhost:3000/api/v1
+security: [] # belum ada autentikasi; diisi pada Modul 10
+
+paths:
+  /kos:
+    get:
+      summary: Daftar kos dengan paginasi
+      operationId: daftarKos
+      parameters:
+        - { name: halaman, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: batas, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { name: tipe, in: query, schema: { $ref: "#/components/schemas/TipeKos" } }
+      responses:
+        "200":
+          description: Satu halaman kos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HalamanKos" }
+        "400": { $ref: "#/components/responses/Problem" }
+
+    post:
+      summary: Membuat kos baru
+      operationId: buatKos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KosBaru" }
+      responses:
+        "201":
+          description: Kos dibuat
+          headers:
+            Location: { description: URL kos baru, schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Kos" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /kos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdKos"
+    get:
+      summary: Detail satu kos
+      operationId: ambilKos
+      responses:
+        "200":
+          description: Kos ditemukan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Kos" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+    patch:
+      summary: Mengubah sebagian field kos
+      operationId: ubahKos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KosUbah" }
+      responses:
+        "200":
+          description: Kos berhasil diubah
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Kos" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+    delete:
+      summary: Menghapus satu kos
+      operationId: hapusKos
+      responses:
+        "204":
+          description: Kos berhasil dihapus
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /kos/{id}/ulasan:
+    parameters:
+      - $ref: "#/components/parameters/IdKos"
+    get:
+      summary: Daftar ulasan milik satu kos
+      operationId: daftarUlasanKos
+      responses:
+        "200":
+          description: Daftar ulasan kos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Ulasan" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+components:
+  parameters:
+    IdKos:
+      { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+
+  schemas:
+    TipeKos: { type: string, enum: [Putra, Putri, Campuran] }
+
+    KosBaru:
+      type: object
+      required: [nama, tipe, deskripsi]
+      properties:
+        nama: { type: string, minLength: 3, maxLength: 80 }
+        tipe: { $ref: "#/components/schemas/TipeKos" }
+        deskripsi: { type: string, maxLength: 500 }
+        tersedia: { type: boolean, default: true }
+
+    KosUbah:
+      type: object
+      minProperties: 1
+      properties:
+        nama: { type: string, minLength: 3, maxLength: 80 }
+        tipe: { $ref: "#/components/schemas/TipeKos" }
+        deskripsi: { type: string, maxLength: 500 }
+        tersedia: { type: boolean }
+
+    Kos:
+      allOf:
+        - $ref: "#/components/schemas/KosBaru"
+        - type: object
+          required: [id, dibuatPada]
+          properties:
+            id: { type: integer }
+            dibuatPada: { type: string, format: date-time }
+
+    HalamanKos:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Kos" }
+        meta:
+          type: object
+          required: [halaman, batas, total]
+          properties:
+            halaman: { type: integer, minimum: 1 }
+            batas: { type: integer, minimum: 1, maximum: 50 }
+            total: { type: integer, minimum: 0 }
+
+    Ulasan:
+      type: object
+      required: [id, namaPenyewa, nilai, komentar, dibuatPada, kosId]
+      properties:
+        id: { type: integer }
+        namaPenyewa: { type: string, minLength: 2 }
+        nilai: { type: integer, minimum: 1, maximum: 5 }
+        komentar: { type: string, minLength: 3, maxLength: 280 }
+        dibuatPada: { type: string, format: date-time }
+        kosId: { type: integer }
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference, default: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+
+  responses:
+    Problem:
+      description: Galat dalam format Problem Details (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
