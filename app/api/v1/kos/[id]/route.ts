@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
@@ -40,6 +41,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   try {
     const kos = await prisma.kos.update({ where: { id }, data: hasil.data });
+    revalidateTag("kos", "max");
     return Response.json(kos);
   } catch (e) {
     if (rekamanTidakAda(e)) return tidakAda(id);
@@ -69,5 +71,6 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     throw e;
   }
 
+  revalidateTag("kos", "max");
   return new Response(null, { status: 204 });
 }

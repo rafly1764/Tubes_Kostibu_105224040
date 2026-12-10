@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -6,10 +6,9 @@ import { bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosBaru, skemaKueriKos } from "@/lib/skema";
 
 // GET /api/v1/kos?halaman=1&batas=10&tipe=Putri
-export async function GET(request: NextRequest) {
-  const kueri = skemaKueriKos.safeParse(
-    Object.fromEntries(request.nextUrl.searchParams),
-  );
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const kueri = skemaKueriKos.safeParse(Object.fromEntries(searchParams));
   if (!kueri.success) {
     return problem(400, "Bad Request", {
       detail: "Parameter kueri tidak valid.",
@@ -42,6 +41,7 @@ export async function POST(request: Request) {
 
   try {
     const kos = await prisma.kos.create({ data: hasil.data });
+    revalidateTag("kos", "max");
     return Response.json(kos, {
       status: 201,
       headers: { Location: `/api/v1/kos/${kos.id}` },
