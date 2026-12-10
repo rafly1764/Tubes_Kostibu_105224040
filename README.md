@@ -33,13 +33,13 @@ Pada tahap ini, aplikasi telah terintegrasi dengan basis data relasional dan log
 Berikut adalah bukti penolakan masukan tidak valid dari sisi server yang diimplementasikan pada Milestone 2:
 
 **1. Bukti Validasi Kurang Karakter**
-![Validasi Karakter](docs/bukti-validasi-1.png)
+![Validasi Karakter](docs/praktikum/bukti-validasi-1.png)
 
 **2. Bukti Validasi Nama Kembar (Unique Constraint - P2002)**
-![Validasi Unik](docs/bukti-validasi-2.png)
+![Validasi Unik](docs/praktikum/bukti-validasi-2.png)
 
 **3. Bukti Validasi Batas Maksimal Karakter**
-![Validasi Maksimal](docs/bukti-validasi-3.png)
+![Validasi Maksimal](docs/praktikum/bukti-validasi-3.png)
 
 ## Skenario Pengujian CRUD & Relasi (Milestone 2)
 

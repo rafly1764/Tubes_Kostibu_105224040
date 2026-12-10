@@ -1,45 +1,36 @@
-"use client";
+"use client"; // batas galat wajib Client Component
 
 import { useEffect } from "react";
-import Link from "next/link";
 
-export default function KosError({
+export default function GalatKatalog({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    console.error("galat katalog", error.digest);
   }, [error]);
 
   return (
-    <div className="mx-auto my-8 max-w-lg rounded-lg border border-red-200 bg-red-50 p-6">
-      <h2 className="text-lg font-bold text-red-800">Terjadi Kesalahan</h2>
-      <p className="mt-2 text-sm text-red-700">
-        {error.message || "Terjadi galat tak terduga saat memproses permintaan."}
+    <main
+      role="alert"
+      className="rounded-2xl border border-rose-200 bg-white p-8 shadow-xs"
+    >
+      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+        Katalog gagal dimuat
+      </h1>
+      <p className="mt-2 text-sm text-slate-600">
+        Periksa koneksi Anda, lalu coba lagi.
       </p>
-      {error.digest && (
-        <p className="mt-1 text-xs text-red-500">
-          Kode referensi galat: {error.digest}
-        </p>
-      )}
-      <div className="mt-4 flex gap-3">
-        <button
-          type="button"
-          onClick={() => reset()}
-          className="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-        >
-          Coba Lagi
-        </button>
-        <Link
-          href="/kos"
-          className="rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        >
-          Kembali ke Katalog
-        </Link>
-      </div>
-    </div>
+      <button
+        type="button"
+        onClick={() => retry()}
+        className="mt-5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 cursor-pointer"
+      >
+        Coba lagi
+      </button>
+    </main>
   );
 }

@@ -1,0 +1,116 @@
+{
+  "info": {
+    "name": "Kosibu API — Modul 8 & 9 (v1)",
+    "description": "Koleksi Postman resmi Kosibu API (/api/v1) mencakup 6 operasi Modul 8 (Kos & Ulasan) serta endpoint layanan eksternal Modul 9 (GET /api/v1/cuaca).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. GET Daftar Kos (Paginasi)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/kos?halaman=1&batas=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos"],
+          "query": [
+            { "key": "halaman", "value": "1" },
+            { "key": "batas", "value": "10" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. POST Buat Kos Baru",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama\": \"Kos Teratai Kampus\",\n  \"tipe\": \"Putri\",\n  \"deskripsi\": \"Kamar bersih, Wi-Fi cepat, 5 menit dari kampus.\",\n  \"tersedia\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/kos",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos"]
+        }
+      }
+    },
+    {
+      "name": "3. GET Detail Kos berdasarkan ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/kos/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos", "1"]
+        }
+      }
+    },
+    {
+      "name": "4. PATCH Ubah Sebagian Data Kos",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tersedia\": true\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/kos/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos", "1"]
+        }
+      }
+    },
+    {
+      "name": "5. DELETE Hapus Kos",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/kos/999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos", "999999"]
+        }
+      }
+    },
+    {
+      "name": "6. GET Daftar Ulasan Milik Satu Kos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/kos/1/ulasan",
+          "host": ["{{baseUrl}}"],
+          "path": ["kos", "1", "ulasan"]
+        }
+      }
+    },
+    {
+      "name": "7. GET Suhu Sekitar Kampus (Open-Meteo — Modul 9)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/cuaca",
+          "host": ["{{baseUrl}}"],
+          "path": ["cuaca"]
+        }
+      }
+    }
+  ]
+}

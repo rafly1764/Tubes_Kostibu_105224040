@@ -35,11 +35,11 @@ export default function RootLayout({
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 selection:bg-emerald-100 selection:text-emerald-900">
         {/* Header dipasang di sini agar muncul di semua halaman */}
         <Header tautan={tautan} namaProduk="Kosibu" />
         
-        <div className="grow">
+        <div className="grow flex flex-col">
           {children}
         </div>
         

@@ -20,4 +20,4 @@ Alasan dan perbandingannya dengan mekanisme lain yang ada di aplikasi ini:
 ## 4. Penanganan Masukan (Fail-Closed)
 Setiap masukan teks ke fungsi kriptografi divalidasi terlebih dahulu (memastikan tipe datanya *string* dan tidak kosong). Jika terjadi galat dekripsi atau validasi, sistem mengadopsi prinsip gagal tertutup (*fail-closed*) dengan langsung melemparkan *error* tanpa membocorkan status sensitif ke pengguna akhir.
 
-![Bukti Kriptografi](docs/bukti-kriptografi.png)
+![Bukti Kriptografi](docs/praktikum/bukti-kriptografi.png)

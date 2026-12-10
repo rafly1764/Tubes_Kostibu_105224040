@@ -35,3 +35,16 @@
   - Menghapus `useEffect` dan state `sisa` di `components/FormUlasan.tsx`, menggantinya dengan nilai turunan `const sisa = 280 - isi.length;`.
   - Menambahkan `await connection()` dan `<Suspense>` pada halaman Server Component `/kos`, `/kos/[id]`, dan `/kos/[id]/edit` agar selaras dengan Next.js 16.4 (`cacheComponents: true`).
 - **Cara Memeriksa Kebenaran:** Menjalankan server `npm run dev -- --inspect` terhadap PostgreSQL lokal, mereproduksi keempat galat sebelum dan sesudah perbaikan (termasuk uji 5/5 ubah status, uji hapus kos tanpa/dengan ulasan, uji hapus 2 tab yang memicu `P2025` dan merender `error.tsx` dengan `digest`, serta uji ketik `"halo"` pada `FormUlasan`), lalu memastikan `npm run lint` dan `npx tsc --noEmit` lulus bersih tanpa galat maupun peringatan.
+
+---
+
+# Log Penggunaan AI (Praktikum PAW - Modul 8: RESTful API dengan Route Handlers)
+
+- **Alat yang Digunakan:** Antigravity / Gemini.
+- **Tujuan Penggunaan:** Menyusun skema validasi Zod 4 (`lib/skema.ts`), helper Problem Details RFC 9457 (`lib/api/problem.ts`), enam operasi *Route Handlers* di bawah `app/api/v1/kos`, spesifikasi OpenAPI 3.1 (`docs/api/openapi.yaml` & `redocly.yaml`), serta laporan teknis `docs/praktikum/modul-08.md`.
+- **Ringkasan Perintah (Prompt):** "Terapkan langkah-langkah yang ada di Modul 8 ke dalam Kosibu sesuai skema Prisma yang sudah ada dan susun `docs/praktikum/modul-08.md` mengikuti rubrik penilaian."
+- **Bagian yang Dipakai/Diubah:**
+  - Pemisahan `skemaKosDasar` di `lib/skema.ts` agar aturan field dipakai bersama oleh *Server Actions* (Modul 5 & 7) dan *Route Handlers* (`skemaKosBaru`, `skemaKosUbah`, `skemaKueriKos`, `skemaId`).
+  - Pembuatan helper `problem()`, `galatValidasi()`, `bacaJson()`, dan `bacaId()` di `lib/api/problem.ts` serta tiga berkas `route.ts` di bawah `app/api/v1/kos`.
+- **Cara Memeriksa Kebenaran:** Menjalankan `npx prisma db seed`, menguji 16 kasus permintaan positif dan negatif menggunakan `curl -i` terhadap server Next.js lokal (memastikan status `200`, `201`, `204`, `400`, `404`, `405`, `409`, `422` beserta header `Location` dan `Content-Type: application/problem+json`), menjalankan `npx @redocly/cli lint docs/api/openapi.yaml` hingga valid tanpa galat, serta memastikan `npx tsc --noEmit` dan `npm run lint` lulus bersih.
+

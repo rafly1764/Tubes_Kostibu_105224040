@@ -22,14 +22,19 @@ async function EditKosDb({
   if (!kos) notFound();
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">
-          Ubah Data Kos: {kos.nama}
-        </h1>
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+            Pembaruan Properti
+          </span>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+            Ubah Data Kos: {kos.nama}
+          </h1>
+        </div>
         <Link
           href={`/kos/${kos.id}`}
-          className="text-sm font-medium text-emerald-600 hover:underline"
+          className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
         >
           &larr; Kembali ke Detail
         </Link>
@@ -46,9 +51,13 @@ export default function HalamanEditKos({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <main id="konten" className="mx-auto max-w-2xl p-4 py-10">
+    <main id="konten" className="max-w-2xl">
       <Suspense
-        fallback={<p className="text-sm text-gray-500">Memuat formulir...</p>}
+        fallback={
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-medium text-slate-500">
+            Memuat formulir...
+          </div>
+        }
       >
         <EditKosDb params={params} />
       </Suspense>

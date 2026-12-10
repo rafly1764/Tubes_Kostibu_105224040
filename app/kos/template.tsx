@@ -7,8 +7,10 @@ export default function TemplateKos({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-4">
-      <KolomCatatan label="Catatan di Template" />
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <KolomCatatan label="Catatan di Template" />
+      </div>
       {children}
     </div>
   );
