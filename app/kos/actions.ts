@@ -1,9 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { cakupanKos } from "@/lib/otorisasi";
+import { hapusKosMilik } from "@/lib/layanan/kos";
 import { skemaKos, skemaUlasan } from "@/lib/skema";
 
 export type StatusForm = {
@@ -24,20 +27,40 @@ export async function ubahKos(
   _s: StatusForm,
   formData: FormData,
 ): Promise<StatusForm> {
+  const p = await ambilSesi();
+  if (!p) return { pesan: "Silakan masuk terlebih dahulu." };
+
   const hasil = skemaKos.safeParse(Object.fromEntries(formData));
   if (!hasil.success) {
     return { galat: z.flattenError(hasil.error).fieldErrors };
   }
 
-  await prisma.kos.update({ where: { id }, data: hasil.data });
+  const diperbarui = await prisma.kos.updateMany({
+    where: { id, ...cakupanKos(p) },
+    data: hasil.data,
+  });
+  if (diperbarui.count === 0) {
+    return { pesan: "Kos tidak ditemukan." };
+  }
+
   revalidatePath("/kos");
+  revalidatePath("/dasbor");
   revalidatePath(`/kos/${id}`);
+  revalidateTag("kos", "max");
   return { pesan: "Perubahan disimpan." };
 }
 
 export async function hapusKos(id: number) {
+  const p = await ambilSesi();
+  if (!p) {
+    throw new Error("Silakan masuk terlebih dahulu.");
+  }
+
   try {
-    await prisma.kos.delete({ where: { id } });
+    const terhapus = await hapusKosMilik(p, id);
+    if (!terhapus) {
+      throw new Error("Kos tidak ditemukan.");
+    }
   } catch (error) {
     const kode = ambilKodePrisma(error);
     if (kode === "P2003") {
@@ -45,16 +68,13 @@ export async function hapusKos(id: number) {
         "Kos tidak dapat dihapus karena masih memiliki ulasan terkait.",
       );
     }
-    if (kode === "P2025") {
-      throw new Error(
-        "Data kos tidak ditemukan atau sudah dihapus sebelumnya.",
-      );
-    }
     throw error;
   }
 
   revalidatePath("/kos");
-  redirect("/kos");
+  revalidatePath("/dasbor");
+  revalidateTag("kos", "max");
+  redirect("/dasbor");
 }
 
 export async function tambahUlasan(
@@ -62,6 +82,9 @@ export async function tambahUlasan(
   _s: StatusForm,
   formData: FormData,
 ): Promise<StatusForm> {
+  const p = await ambilSesi();
+  if (!p) return { pesan: "Silakan masuk terlebih dahulu untuk mengulas." };
+
   const hasil = skemaUlasan.safeParse(Object.fromEntries(formData));
   if (!hasil.success) {
     return { galat: z.flattenError(hasil.error).fieldErrors };

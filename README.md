@@ -64,6 +64,7 @@ Berikut adalah bukti penolakan masukan tidak valid dari sisi server yang diimple
 - **Database:** PostgreSQL *(Baru di v0.2)*
 - **ORM:** Prisma ORM 7 *(Baru di v0.2)*
 - **Validasi Server:** Zod *(Baru di v0.2)*
+- **Autentikasi & Sesi:** Better Auth `1.7.30` (`better-auth@1.7.30`) *(Baru di Modul 10)*
 
 ## Petunjuk Menjalankan Proyek Secara Lokal
 

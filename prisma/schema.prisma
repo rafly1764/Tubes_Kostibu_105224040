@@ -5,7 +5,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  
 }
 
 enum TipeKos {
@@ -15,14 +14,17 @@ enum TipeKos {
 }
 
 model Kos {
-  id          Int      @id @default(autoincrement())
-  nama        String   @unique
-  tipe        TipeKos
-  deskripsi   String
-  tersedia    Boolean  @default(true)
-  dibuatPada  DateTime @default(now())
-  
-  ulasan      Ulasan[]
+  id         Int      @id @default(autoincrement())
+  nama       String   @unique
+  tipe       TipeKos
+  deskripsi  String
+  tersedia   Boolean  @default(true)
+  dibuatPada DateTime @default(now())
+  pemilikId  String?
+  pemilik    User?    @relation(fields: [pemilikId], references: [id], onDelete: Cascade)
+  ulasan     Ulasan[]
+
+  @@index([pemilikId])
 }
 
 model Ulasan {
@@ -31,9 +33,73 @@ model Ulasan {
   nilai       Int
   komentar    String
   dibuatPada  DateTime @default(now())
-  
   kosId       Int
   kos         Kos      @relation(fields: [kosId], references: [id], onDelete: Restrict)
 
   @@unique([kosId, namaPenyewa])
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String?   @default("PENGGUNA")
+  sessions      Session[]
+  accounts      Account[]
+  kos           Kos[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

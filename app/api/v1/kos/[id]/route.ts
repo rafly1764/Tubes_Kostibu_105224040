@@ -1,6 +1,9 @@
 import { revalidateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { cakupanKos } from "@/lib/otorisasi";
+import { hapusKosMilik } from "@/lib/layanan/kos";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosUbah } from "@/lib/skema";
 
@@ -12,15 +15,14 @@ const idTidakSah = () =>
 const tidakAda = (id: number) =>
   problem(404, "Not Found", { detail: `Kos ${id} tidak ditemukan.` });
 
-// P2025: rekaman yang akan diubah atau dihapus tidak ada
-const rekamanTidakAda = (e: unknown) =>
-  e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025";
+const belumMasuk = () =>
+  problem(401, "Unauthorized", { detail: "Silakan masuk terlebih dahulu." });
 
 // P2002: nama kos melanggar unique constraint
 const namaSudahAda = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-// GET /api/v1/kos/{id}
+// GET /api/v1/kos/{id} (detail katalog publik)
 export async function GET(_request: Request, { params }: Ctx) {
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
@@ -28,8 +30,11 @@ export async function GET(_request: Request, { params }: Ctx) {
   return kos ? Response.json(kos) : tidakAda(id);
 }
 
-// PATCH /api/v1/kos/{id}: ubah sebagian field
+// PATCH /api/v1/kos/{id}: ubah sebagian field (wajib sesi & kepemilikan)
 export async function PATCH(request: Request, { params }: Ctx) {
+  const p = await ambilSesi();
+  if (!p) return belumMasuk();
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
@@ -40,35 +45,47 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!hasil.success) return galatValidasi(hasil.error);
 
   try {
-    const kos = await prisma.kos.update({ where: { id }, data: hasil.data });
+    const diperbarui = await prisma.kos.updateMany({
+      where: { id, ...cakupanKos(p) },
+      data: hasil.data,
+    });
+    if (diperbarui.count === 0) return tidakAda(id);
+
+    const kos = await prisma.kos.findUnique({ where: { id } });
     revalidateTag("kos", "max");
     return Response.json(kos);
   } catch (e) {
-    if (rekamanTidakAda(e)) return tidakAda(id);
     if (namaSudahAda(e)) {
       return problem(409, "Conflict", { detail: "Nama kos sudah terdaftar." });
     }
-    throw e; // galat tak terduga: dicatat di log server, klien menerima 500
+    throw e;
   }
 }
 
-// DELETE /api/v1/kos/{id}
+// DELETE /api/v1/kos/{id} (wajib sesi & kepemilikan di kueri)
 export async function DELETE(_request: Request, { params }: Ctx) {
+  const p = await ambilSesi();
+  if (!p) return belumMasuk();
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
-  const jumlahUlasan = await prisma.ulasan.count({ where: { kosId: id } });
-  if (jumlahUlasan > 0) {
+  // Periksa kepemilikan dulu agar ID milik orang lain selalu dijawab 404
+  const kos = await prisma.kos.findFirst({
+    where: { id, ...cakupanKos(p) },
+    select: { id: true, _count: { select: { ulasan: true } } },
+  });
+  if (!kos) return tidakAda(id);
+
+  if (kos._count.ulasan > 0) {
     return problem(409, "Conflict", {
-      detail: `Kos ${id} masih memiliki ${jumlahUlasan} ulasan.`,
+      detail: `Kos ${id} masih memiliki ${kos._count.ulasan} ulasan.`,
     });
   }
 
-  try {
-    await prisma.kos.delete({ where: { id } });
-  } catch (e) {
-    if (rekamanTidakAda(e)) return tidakAda(id);
-    throw e;
+  if (!(await hapusKosMilik(p, id))) {
+    // tidak ada atau milik orang lain: jawaban sama agar ID tidak terkonfirmasi
+    return tidakAda(id);
   }
 
   revalidateTag("kos", "max");

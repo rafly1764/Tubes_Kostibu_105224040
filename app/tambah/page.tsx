@@ -2,17 +2,17 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { tambahKos } from "../actions";
+import { buatKos } from "../dasbor/actions";
 
 export default function HalamanTambahKos() {
-  const [state, formAction, pending] = useActionState(tambahKos, {});
+  const [state, formAction, pending] = useActionState(buatKos, {});
 
   return (
     <main id="konten" className="grow max-w-xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
       <div className="bg-white p-8 border border-slate-200 rounded-2xl shadow-xs">
         <div className="mb-6">
           <Link
-            href="/dashboard"
+            href="/dasbor"
             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 mb-3"
           >
             &larr; Kembali ke Dasbor
@@ -118,7 +118,7 @@ export default function HalamanTambahKos() {
             </button>
 
             <Link
-              href="/dashboard"
+              href="/dasbor"
               className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 font-semibold transition-colors"
             >
               Batal

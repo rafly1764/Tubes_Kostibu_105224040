@@ -1,9 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { prisma } from "../lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { prisma } from "../lib/prisma";
+import { ambilSesi } from "../lib/dal";
+import { boleh, cakupanKos } from "../lib/otorisasi";
+import { buatKosMilik, hapusKosMilik } from "../lib/layanan/kos";
 import { skemaKosDasar } from "../lib/skema";
 
 export type StatusForm = {
@@ -11,11 +14,15 @@ export type StatusForm = {
   galat?: Partial<Record<string, string[]>>;
 };
 
-// 1. CREATE (Tambah Kos - Menggunakan skemaKosDasar bersama dengan API Modul 8)
+// 1. CREATE (Tambah Kos - wajib sesi & izin kos:buat)
 export async function tambahKos(
   _state: StatusForm,
   formData: FormData,
 ): Promise<StatusForm> {
+  const p = await ambilSesi();
+  if (!p) return { pesan: "Silakan masuk terlebih dahulu." };
+  if (!boleh(p, "kos:buat")) return { pesan: "Akses ditolak." };
+
   const hasil = skemaKosDasar.safeParse({
     nama: formData.get("nama"),
     tipe: formData.get("tipe"),
@@ -27,13 +34,11 @@ export async function tambahKos(
   }
 
   try {
-    await prisma.kos.create({
-      data: {
-        nama: hasil.data.nama,
-        tipe: hasil.data.tipe,
-        deskripsi: hasil.data.deskripsi,
-        tersedia: true,
-      },
+    await buatKosMilik(p, {
+      nama: hasil.data.nama,
+      tipe: hasil.data.tipe,
+      deskripsi: hasil.data.deskripsi,
+      tersedia: true,
     });
   } catch (error) {
     console.error("Galat Tambah Kos:", error);
@@ -46,7 +51,9 @@ export async function tambahKos(
 
   revalidatePath("/");
   revalidatePath("/kos");
-  redirect("/dashboard");
+  revalidatePath("/dasbor");
+  revalidateTag("kos", "max");
+  redirect("/dasbor");
 }
 
 // 2. READ (Tampil Semua Kos)
@@ -56,17 +63,23 @@ export async function getSemuaKos() {
   });
 }
 
-// 3. UPDATE (Ubah Tipe Kos)
+// 3. UPDATE (Ubah Tipe Kos - wajib sesi & kepemilikan)
 export async function ubahKos(
   id: number,
   tipeBaru: "Putra" | "Putri" | "Campuran",
 ) {
+  const p = await ambilSesi();
+  if (!p) return { error: "Silakan masuk terlebih dahulu." };
+
   try {
-    await prisma.kos.update({
-      where: { id },
+    const hasil = await prisma.kos.updateMany({
+      where: { id, ...cakupanKos(p) },
       data: { tipe: tipeBaru },
     });
+    if (hasil.count === 0) return { error: "Kos tidak ditemukan." };
     revalidatePath("/");
+    revalidatePath("/dasbor");
+    revalidateTag("kos", "max");
     return { success: true };
   } catch (error) {
     console.error("Galat Ubah Kos:", error);
@@ -74,14 +87,17 @@ export async function ubahKos(
   }
 }
 
-// 4. DELETE (Hapus Kos dengan Transaksi)
+// 4. DELETE (Hapus Kos - wajib sesi & kepemilikan)
 export async function hapusKos(id: number) {
+  const p = await ambilSesi();
+  if (!p) return { error: "Silakan masuk terlebih dahulu." };
+
   try {
-    await prisma.$transaction([
-      prisma.ulasan.deleteMany({ where: { kosId: id } }),
-      prisma.kos.delete({ where: { id } }),
-    ]);
+    const terhapus = await hapusKosMilik(p, id);
+    if (!terhapus) return { error: "Kos tidak ditemukan." };
     revalidatePath("/");
+    revalidatePath("/dasbor");
+    revalidateTag("kos", "max");
     return { success: true };
   } catch (error) {
     console.error("Galat Hapus Kos:", error);

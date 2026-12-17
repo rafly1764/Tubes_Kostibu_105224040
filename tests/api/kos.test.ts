@@ -6,8 +6,12 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn().mockResolvedValue({ id: "uji-admin", peran: "ADMIN" }),
+}));
 
 import { revalidateTag } from "next/cache";
+import { ambilSesi } from "@/lib/dal";
 import { GET, POST } from "@/app/api/v1/kos/route";
 import { prisma } from "@/lib/prisma";
 
@@ -34,6 +38,19 @@ beforeEach(async () => {
   }
   await prisma.ulasan.deleteMany();
   await prisma.kos.deleteMany();
+  await prisma.user.deleteMany({
+    where: { email: { endsWith: "@contoh.test" } },
+  });
+  await prisma.user.create({
+    data: {
+      id: "uji-admin",
+      name: "Admin Uji",
+      email: "uji-admin@contoh.test",
+      emailVerified: false,
+      role: "ADMIN",
+    },
+  });
+  vi.mocked(ambilSesi).mockResolvedValue({ id: "uji-admin", peran: "ADMIN" });
   await prisma.kos.create({
     data: {
       nama: "Kos Melati Uji",

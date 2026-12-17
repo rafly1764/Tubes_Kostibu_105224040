@@ -2,10 +2,13 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
+import { buatKosMilik } from "@/lib/layanan/kos";
 import { bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosBaru, skemaKueriKos } from "@/lib/skema";
 
-// GET /api/v1/kos?halaman=1&batas=10&tipe=Putri
+// GET /api/v1/kos?halaman=1&batas=10&tipe=Putri (katalog publik)
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const kueri = skemaKueriKos.safeParse(Object.fromEntries(searchParams));
@@ -31,8 +34,20 @@ export async function GET(request: Request) {
   return Response.json({ data, meta: { halaman, batas, total } });
 }
 
-// POST /api/v1/kos
+// POST /api/v1/kos (wajib sesi + izin kos:buat)
 export async function POST(request: Request) {
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(401, "Unauthorized", {
+      detail: "Silakan masuk terlebih dahulu.",
+    });
+  }
+  if (!boleh(p, "kos:buat")) {
+    return problem(403, "Forbidden", {
+      detail: "Peran Anda tidak memiliki izin ini.",
+    });
+  }
+
   const body = await bacaJson(request);
   if (!body.ok) return body.res; // 400: bukan JSON
 
@@ -40,7 +55,7 @@ export async function POST(request: Request) {
   if (!hasil.success) return galatValidasi(hasil.error); // 422
 
   try {
-    const kos = await prisma.kos.create({ data: hasil.data });
+    const kos = await buatKosMilik(p, hasil.data);
     revalidateTag("kos", "max");
     return Response.json(kos, {
       status: 201,
