@@ -1,0 +1,25 @@
+=== UJI BACKUP TERENKRIPSI & PEMULIHAN POSTGRESQL 18 KOSIBU (sec-0.3) ===
+Waktu UTC                    : 2026-12-20T14:32:41.498Z
+Database Sumber              : produk (tidak dimodifikasi)
+Database Uji Pemulihan       : produk_restore_test (dibuat & dibersihkan otomatis)
+Enkripsi Backup At-Rest      : AES-256-GCM + HKDF-SHA256 (AAD=kosibu-backup:produk)
+Ukuran Backup SQL            : 17152 byte
+Ukuran Backup Terenkripsi    : 17196 byte
+SHA-256 Backup Asli          : 0fd72dcab2599aee8ab42fabbb7ac7a7e7ef5dc46fdf64f408605576216b45e7
+SHA-256 Setelah Dekripsi     : 0fd72dcab2599aee8ab42fabbb7ac7a7e7ef5dc46fdf64f408605576216b45e7 (COCOK)
+
+--- Catatan Waktu Pemulihan (RTO Aktual) ---
+Durasi pg_dump               : 0.364 detik (364 ms)
+Durasi Enkripsi AES-256-GCM  : 0.002 detik (2 ms)
+Durasi Pemulihan Penuh (RTO) : 1.068 detik (1068 ms)
+Total Waktu Siklus Uji       : 2.115 detik
+Target RTO Playbook          : <= 900 detik (15 menit) -> TERCAPAI
+
+--- Verifikasi Jumlah Baris Tabel (Sumber vs Hasil Pemulihan) ---
+  - account    : sumber=6 | pulih=6 -> COCOK
+  - Kos        : sumber=14 | pulih=14 -> COCOK
+  - session    : sumber=10 | pulih=10 -> COCOK
+  - Ulasan     : sumber=4 | pulih=4 -> COCOK
+  - user       : sumber=6 | pulih=6 -> COCOK
+
+HASIL PEMULIHAN: LULUS 100% (RPO=0 baris hilang terhadap titik backup)

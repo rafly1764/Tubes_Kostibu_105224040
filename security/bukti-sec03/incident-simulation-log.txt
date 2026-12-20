@@ -1,0 +1,14 @@
+=== LOG SIMULASI INSIDEN END-TO-END KOSIBU (sec-0.3) ===
+Skenario: Serangan gabungan Brute-Force Login + IDOR Probing + Anomali Sertifikat Ed25519 (P1)
+
+[T+0.000s | 2026-12-20T14:32:39.304Z] DETEKSI        : RULE-01 (BRUTE_FORCE_LOGIN), RULE-02 (IDOR_PROBING), dan RULE-03 (CRYPTO_TAMPER_ATTEMPT) terpicu pada log terpusat.
+[T+0.000s | 2026-12-20T14:32:39.304Z] TRIAGE/DP-1    : Security Analyst memverifikasi bukti log JSONL -> 100% True Positive -> eskalasi Severity P1 (Dugaan Kompromi Kunci & Akun).
+[T+0.000s | 2026-12-20T14:32:39.304Z] CONTAINMENT    : Rate limit Better Auth (429) menahan brute-force; verifikasi penolakan IDOR (404); ADMIN menjalankan pencabutan kunci Ed25519 (COMPROMISED) & penerbitan kunci pengganti ACTIVE.
+[T+2.205s | 2026-12-20T14:32:41.509Z] RECOVERY       : Pemulihan backup terenkripsi PostgreSQL 18 ke produk_restore_test lulus 100% dalam 2.204 detik (RPO=0 baris hilang).
+[T+6.573s | 2026-12-20T14:32:45.877Z] VERIFIKASI     : Uji regresi deteksi & pencabutan kompromi kunci lulus 100% dalam 4.368 detik.
+
+--- Evaluasi Ketercapaian Target RTO & RPO ---
+Target RTO Playbook : <= 900 detik (15 menit)
+RTO Aktual Simulasi : 6.573 detik (fase pemulihan DB: 2.204 detik) -> TERCAPAI
+Target RPO Playbook : <= 24 jam (backup harian) / 0 transaksi hilang untuk non-destruktif
+RPO Aktual Simulasi : 0 baris hilang pada seluruh 5 tabel (Kos, Ulasan, user, session, account) -> TERCAPAI

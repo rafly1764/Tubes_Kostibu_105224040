@@ -6,6 +6,8 @@ import { ambilSesi } from "@/lib/dal";
 import { cariKos } from "@/lib/dal/kos";
 import { boleh } from "@/lib/otorisasi";
 import { buatKosMilik } from "@/lib/layanan/kos";
+import { catatKejadian } from "@/lib/log-keamanan";
+import { terindikasiSqlInjection } from "@/lib/deteksi-insiden";
 import { bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosBaru, skemaKueriKos } from "@/lib/skema";
 
@@ -22,6 +24,12 @@ export async function GET(request: Request) {
 
   const { halaman, batas, tipe, q } = kueri.data;
   if (q) {
+    if (terindikasiSqlInjection(q, "ketat")) {
+      catatKejadian("serangan_injeksi_terdeteksi", {
+        rute: "GET /api/v1/kos",
+        cuplikan: q.slice(0, 50),
+      });
+    }
     const data = await cariKos(q);
     return Response.json({ data });
   }

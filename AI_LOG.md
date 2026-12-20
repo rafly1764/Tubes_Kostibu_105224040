@@ -65,3 +65,19 @@
   1. Menjalankan langsung `npx vitest run tests/kripto --reporter=verbose` (13/13 pengujian lulus, termasuk uji negatif tampering, kunci penyerang, sidik jari palsu, rotasi, kompromi kunci, dan penolakan RBAC `401`/`403`) serta `npx vitest run` secara keseluruhan (50/50 lulus).
   2. Menjalankan benchmark lokal `node:crypto` untuk memverifikasi angka ukuran kunci/tanda tangan dan kecepatan Ed25519 vs ECDSA P-256 vs RSA-PSS 2048 pada `KEPUTUSAN.md`.
   3. Memverifikasi tidak ada kunci privat, token, atau rahasia yang terlacak Git (`git ls-files`, pemeriksaan `.env.example`, dan pengecekan `PRIVATE KEY` tidak muncul di respons `/api/v1/kripto/kunci-publik`).
+
+---
+
+# Log Penggunaan AI (Keamanan Komputasi dan Siber — Tugas 3 / `sec-0.3`)
+
+- **Alat yang Digunakan:** Antigravity / Gemini.
+- **Tujuan Penggunaan:** Menyusun konfigurasi segmentasi jaringan & TLS (`deploy/docker-compose.secure.yml`, `deploy/nginx/kosibu.conf`, `deploy/firewall-ufw.sh`), membuat skrip pengujian nyata TLS (`openssl s_client`), pemindaian secrets seluruh riwayat Git, backup terenkripsi AES-256-GCM + uji pemulihan PostgreSQL 18, mesin aturan deteksi & tuning False Positive (`lib/deteksi-insiden.ts`), serta menyusun laporan `security/network-data-security.md`, `security/alert-analysis.md`, `security/ir-playbook.md`, `security/incident-simulation.md`, dan memperbarui `security/asset-inventory.md` & `security/risk-register.md`.
+- **Ringkasan Perintah (Prompt):** "Kerjakan Tugas 3 Keamanan Komputasi dan Siber (`sec-0.3`) Bagian A dan Bagian B sesuai rubrik pada proyek Kosibu di branch `main` tanpa menghapus isi lama pada berkas yang sudah ada."
+- **Bagian yang Dipakai/Diubah:**
+  - Konfigurasi deployment & firewall di folder `deploy/`, skrip verifikasi `scripts/sec-cek-jaringan-tls.mjs`, `scripts/sec-scan-secrets.mjs`, `scripts/sec-backup-restore.mjs`, dan `scripts/sec-simulasi-deteksi-dan-insiden.mjs`.
+  - Modul log terpusat JSONL (`lib/log-keamanan.ts`) dan aturan deteksi + tuning (`lib/deteksi-insiden.ts`) serta pengujian otomatis `tests/keamanan/deteksi-insiden.test.ts` (6/6 lulus).
+  - Penyesuaian `scripts/sec-cek-jaringan-tls.mjs` dari `execFileSync` ke `execFile` asinkron agar tidak memblokir event loop server HTTPS saat `openssl s_client` berjalan, serta penyaringan placeholder dokumentasi (`USER:PASSWORD`) pada `scripts/sec-scan-secrets.mjs`.
+- **Cara Memeriksa Kebenaran:**
+  1. Menjalankan langsung keempat skrip pengujian lokal (`sec-cek-jaringan-tls.mjs`, `sec-scan-secrets.mjs`, `sec-backup-restore.mjs`, `sec-simulasi-deteksi-dan-insiden.mjs`) dan memeriksa seluruh berkas bukti nyata di `security/bukti-sec03/`.
+  2. Menjalankan `npx vitest run` secara keseluruhan (10/10 berkas, 56/56 pengujian lulus), `npx tsc --noEmit`, dan `npm run lint` tanpa galat.
+  3. Memastikan `security/risk-register.md` mencantumkan secara jujur temuan lokal (`192.168.56.1:5432` & `W32Time`) sebagai risiko residual dan memastikan tidak ada secrets atau berkas `.lab/` yang terlacak Git.

@@ -1,0 +1,17 @@
+=== AUDIT FIREWALL & SEGMENTASI JARINGAN KOSIBU (sec-0.3) ===
+Waktu UTC : 2026-12-20T14:27:36.955Z
+
+1. Verifikasi Konfigurasi Segmentasi (deploy/docker-compose.secure.yml & deploy/firewall-ufw.sh):
+   - Hanya nginx-tls yang publish 80/443 (3000 & 5432 tidak publish): OK
+   - Jaringan backend_net terisolasi (internal: true)              : OK
+   - UFW default deny incoming & blokir 3000/tcp + 5432/tcp        : OK
+
+2. Pemindaian Port TCP Lokal (Loopback 127.0.0.1):
+   - 127.0.0.1:8443 (TLS Gateway uji)  : OPEN
+   - 127.0.0.1:3000 (Next.js dev)      : CLOSED
+   - 127.0.0.1:5432 (PostgreSQL lokal) : OPEN
+
+3. Pemindaian Port TCP Interface Eksternal/LAN (192.168.56.1):
+   - 192.168.56.1:3000 (Next.js internal)    : FILTERED/TIMEOUT
+   - 192.168.56.1:5432 (PostgreSQL internal) : OPEN
+   - 192.168.56.1:8443 (TLS Gateway lokal)   : FILTERED/TIMEOUT

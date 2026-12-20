@@ -1,0 +1,13 @@
+=== BUKTI DETEKSI SERANGAN & ANALISIS TRUE/FALSE POSITIVE KOSIBU (sec-0.3) ===
+Waktu UTC : 2026-12-20T14:32:39.301Z
+Log JSONL : .lab/security-events-simulasi.jsonl (16 baris tersinkron UTC)
+
+1. Peringatan True Positive (4 Skenario Serangan — Aturan Sesudah Tuning):
+   [TP] RULE-01 | BRUTE_FORCE_LOGIN (HIGH) | aktor=b***@contoh.test | kejadian=6 | waktu=2026-12-20T14:32:39.297Z
+   [TP] RULE-02 | IDOR_PROBING (HIGH) | aktor=u-budi | kejadian=2 | waktu=2026-12-20T14:32:39.298Z
+   [TP] RULE-03 | CRYPTO_TAMPER_ATTEMPT (CRITICAL) | aktor=kos:42 | kejadian=2 | waktu=2026-12-20T14:32:39.298Z
+   [TP] RULE-04 | SQLI_PROBE_DETECTED (HIGH) | aktor=GET /api/v1/kos | kejadian=1 | waktu=2026-12-20T14:32:39.299Z
+
+2. Analisis False Positive (Lalu Lintas Normal: salah ketik 2x, 1x 404, cari "Kos Bu' Ani" & "Kos 24-Jam"):
+   - Sebelum Tuning (ambang 2/1/naif) : 3 False Positive terpicu -> RULE-01, RULE-02, RULE-04
+   - Sesudah Tuning (ambang 5/2/ketat): 0 False Positive terpicu (100% tereliminasi)
