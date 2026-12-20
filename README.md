@@ -90,3 +90,82 @@ npx prisma db seed
 
 npm run dev
 Buka http://localhost:3000 di peramban Anda untuk melihat aplikasi, atau langsung masuk ke Dasbor Admin untuk menguji fitur penambahan dan pengelolaan data.
+```
+
+
+---
+
+## Progress Milestone 3 (v0.3) — Integrasi API, Autentikasi, Otorisasi, dan Keamanan
+
+Milestone 3 (`v0.3`) melanjutkan basis produk Kosibu dari Milestone 1 (`v0.1`) dan Milestone 2 (`v0.2`) tanpa menghilangkan fitur katalog, CRUD, validasi Zod, maupun relasi basis data PostgreSQL + Prisma 7 yang sudah berjalan. Pada tahap ini, Kosibu dilengkapi RESTful API v1 berstandar RFC 9457 & OpenAPI 3.1, integrasi layanan eksternal cuaca Open-Meteo dengan strategi cache Next.js 16, autentikasi & otorisasi berbasis peran serta kepemilikan objek, dan mitigasi enam kategori risiko OWASP Top 10:2025.
+
+### 1. Pembaruan Fitur & Arsitektur Aplikasi (v0.3)
+- **RESTful API v1 (`app/api/v1/`):** Delapan operasi pada lima jalur resource (`GET`/`POST /api/v1/kos`, `GET`/`PATCH`/`DELETE /api/v1/kos/{id}`, `GET /api/v1/kos/{id}/ulasan`, `GET /api/v1/cuaca`, `GET /api/v1/pengguna`) dengan validasi masukan Zod (`lib/skema.ts`) dan respons galat seragam **Problem Details (RFC 9457)** (`lib/api/problem.ts`, `Content-Type: application/problem+json`).
+- **Integrasi Layanan Eksternal & Cache Components:** Mengintegrasikan API cuaca gratis **Open-Meteo** (`lib/eksternal/cuaca.ts` berpenanda `server-only`, timeout 3 detik dengan `AbortSignal.timeout(3000)`, validasi Zod, dan fallback aman) yang ditampilkan secara langsung pada katalog kos melalui `components/KartuCuaca.tsx` di dalam batas `<Suspense>`. Data katalog publik di-cache dengan `"use cache"`, `cacheLife("hours")`, dan `cacheTag("kos")` (`lib/layanan/kos.ts`), serta dibatalkan (`revalidateTag("kos", "max")`) setiap mutasi berhasil. Kondisi antarmuka mencakup kerangka muat (`app/kos/loading.tsx`), kondisi gagal sebagian (kotak peringatan amber bila Open-Meteo tidak dapat dihubungi), dan *error boundary* (`app/kos/error.tsx`).
+- **Autentikasi & Otorisasi Berbasis Peran + Kepemilikan:** Menggunakan **Better Auth `1.7.30`** (`lib/auth.ts`, `/api/auth/[...all]`, hashing `scrypt`, sesi server PostgreSQL, cookie `HttpOnly`) dengan dua peran (`PENGGUNA` dan `ADMIN`). Matriks izin *deny by default* diterapkan di `lib/otorisasi.ts`, verifikasi sesi server terpusat di `lib/dal.ts`, dan pembatasan kepemilikan `pemilikId` ditegakkan langsung pada kueri Prisma di Route Handlers maupun Server Actions (`app/dasbor/actions.ts`, `app/kos/actions.ts`, `app/actions.ts`), tidak hanya di `proxy.ts`.
+- **Penguatan Keamanan OWASP Top 10:2025 (6 Kategori):** Mitigasi terverifikasi untuk **A01** (IDOR + `z.strictObject`), **A05** (SQL Injection terparameter & anti Stored XSS), **A02** (security headers, CSP, `poweredByHeader: false`, audit secrets), **A03** (`npm audit fix`, `npm ci`, `npm audit signatures`), **A07** (*rate limiting* login 5 percobaan/60 detik), dan **A09** (log keamanan JSON satu baris tanpa data sensitif di `lib/log-keamanan.ts`).
+
+### 2. Daftar Endpoint RESTful API & Desain API
+Spesifikasi lengkap OpenAPI 3.1.0 tersedia pada [`docs/api/openapi.yaml`](docs/api/openapi.yaml) (diverifikasi dengan `npx @redocly/cli lint docs/api/openapi.yaml` — **0 galat**).
+
+| Metode | Path | Autentikasi / Peran | Kode Status | Ringkasan Fungsi |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/kos` | Publik | `200`, `400` | Daftar kos berpaginasi (`halaman`, `batas` maks 50, filter `tipe`) atau pencarian aman (`q` maks 50 karakter) |
+| `POST` | `/api/v1/kos` | Sesi (`PENGGUNA`/`ADMIN`) | `201`, `400`, `401`, `403`, `409`, `422` | Membuat kos baru (`pemilikId` dari sesi), header `Location`, membatalkan cache tag `kos` |
+| `GET` | `/api/v1/kos/{id}` | Publik | `200`, `400`, `404` | Detail satu kos berdasarkan `id` bilangan bulat positif |
+| `PATCH` | `/api/v1/kos/{id}` | Pemilik kos atau `ADMIN` | `200`, `400`, `401`, `404`, `409`, `422` | Ubah sebagian field dengan `z.strictObject` dan `updateMany` bercakupan `pemilikId` |
+| `DELETE` | `/api/v1/kos/{id}` | Pemilik kos atau `ADMIN` | `204`, `400`, `401`, `404`, `409` | Menghapus kos milik sendiri/`ADMIN`; `409` bila masih memiliki ulasan terkait (FK constraint) |
+| `GET` | `/api/v1/kos/{id}/ulasan` | Publik | `200`, `400`, `404` | Daftar ulasan penyewa milik satu kos |
+| `GET` | `/api/v1/cuaca` | Publik | `200`, `503` | Proksi server ke Open-Meteo (`Cache-Control: no-store`, fallback `503` Problem Details) |
+| `GET` | `/api/v1/pengguna` | Sesi (`ADMIN`) | `200`, `401`, `403` | Daftar ringkas akun pengguna khusus `ADMIN` (DTO minimal tanpa hash/token) |
+
+**Alasan Keputusan Desain API:**
+- Memisahkan **`400 Bad Request`** (kesalahan sintaks JSON, `id` path tidak valid, atau parameter kueri di luar batas) dari **`422 Unprocessable Entity`** (JSON valid secara sintaksis namun melanggar aturan domain/skema Zod) sesuai RFC 9110.
+- Memilih **`404 Not Found`** untuk akses silang kepemilikan (`PENGGUNA` mengubah/menghapus kos milik orang lain) agar tidak membocorkan keberadaan ID kos (*ID enumeration*), sambil tetap mengembalikan **`403 Forbidden`** pada pelanggaran peran murni seperti `GET /api/v1/pengguna`.
+- Memilih **`409 Conflict`** pada `POST`/`PATCH` nama duplikat (`P2002`) dan `DELETE` kos yang masih memiliki ulasan (`P2003`) untuk menjaga integritas relasional.
+
+### 3. Integrasi Layanan Eksternal (Open-Meteo) & Kondisi Layanan
+- **Layanan:** Open-Meteo Forecast API (`https://open-meteo.com/en/docs`), gratis tanpa kunci API, diakses eksklusif dari server melalui `CUACA_API_URL` di `.env.local` (`lib/eksternal/cuaca.ts` memakai `import "server-only"`).
+- **Penanganan Kondisi Layanan:**
+  - **Memuat (`loading`):** Kerangka *skeleton* `app/kos/loading.tsx` dan fallback `<Suspense>` `"Memuat suhu kampus..."` pada kartu cuaca ([`docs/praktikum/modul9-kondisi-memuat.png`](docs/praktikum/modul9-kondisi-memuat.png)).
+  - **Gagal Sebagian (*Partial Failure*):** Saat Open-Meteo timeout (> 3 detik), membalas 5xx, berubah skema, atau jaringan putus, `ambilCuaca()` mengembalikan `null` tanpa melempar galat; `KartuCuaca` menampilkan peringatan amber *"Data suhu kampus belum tersedia. Katalog tetap dapat digunakan."* sementara katalog tetap berfungsi normal ([`docs/praktikum/modul9-kondisi-sebagian.png`](docs/praktikum/modul9-kondisi-sebagian.png)).
+  - **Galat Total (*Error Boundary*):** `app/kos/error.tsx` menampilkan pesan ramah pengguna dan tombol `"Coba lagi"` (`retry()`) tanpa membocorkan *stack trace* ([`docs/praktikum/modul9-kondisi-galat.png`](docs/praktikum/modul9-kondisi-galat.png)).
+
+### 4. Konfigurasi Environment & Petunjuk Pengujian (v0.3)
+Berkas [`.env.example`](.env.example) hanya memuat daftar variabel tanpa nilai rahasia (`DATABASE_URL`, `CUACA_API_URL`, `CUACA_API_KEY`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). Berkas `.env`, `.env.local`, `.env.test`, dan `.lab/` diabaikan oleh `.gitignore`.
+
+```bash
+# 1. Siapkan migrasi pada basis data uji terpisah (produk_test)
+npm run db:test
+npx prisma generate
+
+# 2. Jalankan seluruh pengujian otomatis API, layanan eksternal, dan keamanan (Vitest)
+npm run test:run
+
+# 3. Validasi spesifikasi OpenAPI 3.1
+npx @redocly/cli lint docs/api/openapi.yaml
+
+# 4. Pemeriksaan tipe, lint, dan header keamanan (saat npm run dev berjalan)
+npx tsc --noEmit
+npm run lint
+node scripts/cek-header.mjs
+```
+
+### 5. Ringkasan Laporan Pengujian Otomatis (Vitest) & Keamanan
+Seluruh **7 berkas uji (37 kasus uji)** pada basis data uji terpisah `produk_test` dan tiruan terkontrol lulus 100% (`npm run test:run`):
+
+| Berkas Uji | Cakupan Skenario | Hasil Diharapkan | Hasil Aktual | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| [`tests/api/kos.test.ts`](tests/api/kos.test.ts) | `GET`/`POST /api/v1/kos`: paginasi `200`, query invalid `400`, `POST 201` + `Location` + `revalidateTag`, JSON rusak `400`, field kosong/enum invalid `422`, nama duplikat `409` | 7 kasus lulus sesuai `openapi.yaml` | 7/7 lulus | ✅ Lulus |
+| [`tests/api/kos-id.test.ts`](tests/api/kos-id.test.ts) | `GET`/`PATCH`/`DELETE /api/v1/kos/{id}`: normal `200`/`204`, ID invalid `400`, tidak ada `404`, validasi `422`, hapus berulasan `409` | 11 kasus lulus sesuai `openapi.yaml` | 11/11 lulus | ✅ Lulus |
+| [`tests/api/cuaca.test.ts`](tests/api/cuaca.test.ts) | `GET /api/v1/cuaca`: `200` + `Cache-Control: no-store`, fallback `503` Problem Details saat layanan gagal | 2 kasus lulus | 2/2 lulus | ✅ Lulus |
+| [`tests/eksternal/cuaca.test.ts`](tests/eksternal/cuaca.test.ts) | `ambilCuaca()` dengan `vi.stubGlobal("fetch")`: respons valid, HTTP `503`, skema berubah, dan `TimeoutError` | 4 kasus lulus (tanpa melempar galat) | 4/4 lulus | ✅ Lulus |
+| [`tests/api/akses-kos.test.ts`](tests/api/akses-kos.test.ts) | `DELETE /api/v1/kos/{id}` (tamu `401`, IDOR `404`, pemilik `204`, `ADMIN` `204`) & `GET /api/v1/pengguna` (tamu `401`, `PENGGUNA` `403`, `ADMIN` `200`) | 7 kasus kontrol akses lulus | 7/7 lulus | ✅ Lulus |
+| [`tests/aksi/hapus-kos.test.ts`](tests/aksi/hapus-kos.test.ts) | Pemanggilan langsung Server Action `hapusKos`: tanpa sesi, pengguna lain (IDOR), dan pemilik sah | 3 kasus lulus (data tetap aman pada IDOR/tanpa sesi) | 3/3 lulus | ✅ Lulus |
+| [`tests/api/kos-idor.test.ts`](tests/api/kos-idor.test.ts) | Regresi IDOR `PATCH /api/v1/kos/[id]`: tanpa sesi `401`, Budi (`PENGGUNA`) `404` dengan filter `pemilikId`, `ADMIN` `200` lintas pemilik | 3 kasus lulus + log `akses_ditolak` | 3/3 lulus | ✅ Lulus |
+
+### 6. Tautan Dokumentasi Teknis & Bukti Milestone 3
+- **Spesifikasi OpenAPI 3.1:** [`docs/api/openapi.yaml`](docs/api/openapi.yaml)
+- **Dokumentasi Keamanan, Matriks Akses, Risiko OWASP, & Risiko Residual:** [`docs/keamanan.md`](docs/keamanan.md)
+- **Bukti Pengujian Keamanan (Sebelum & Sesudah):** [`docs/bukti/`](docs/bukti/) (`a01-*`, `a02-*`, `a03-*`, `a05-sql-*`, `a05-xss-*.png`, `a07-*`, `a09-sesudah.txt`)
+- **Laporan Praktikum Pendukung:** [`modul-08.md`](docs/praktikum/modul-08.md), [`modul-09.md`](docs/praktikum/modul-09.md), [`modul-10.md`](docs/praktikum/modul-10.md), dan [`modul-11.md`](docs/praktikum/modul-11.md)

@@ -69,3 +69,37 @@ Tabel berikut merangkum enam kategori risiko OWASP Top 10:2025 yang telah direpr
 3. **Penyimpanan *Rate Limit* Terdistribusi:** Penyimpanan bawaan Better Auth adalah memori proses tunggal (hitungan ter-reset saat server dimulai ulang dan tidak terbagi lintas replika). Untuk produksi multi-instance, penyimpanan *rate limit* perlu dipindahkan ke basis data atau Redis.
 4. **Temuan `effect <=3.22.0` (via `@prisma/config` → `prisma`):** Merupakan dependensi konfigurasi/CLI Prisma 7 (tidak memproses masukan pengguna di runtime HTTP). Perbaikan otomatis `npm audit fix --force` akan menurunkan versi ke `prisma@6.12.0` (*breaking change*). Tindak lanjut: memantau rilis patch resmi Prisma 7 yang memperbarui dependensi `effect` lalu mengulang `npm ci` dan `npm audit`.
 5. **Validasi Header `Origin` (CSRF Lapis Tambahan):** Route Handler mutasi berbasis cookie sesi dapat diperkuat lebih lanjut dengan pemeriksaan header `Origin` terhadap host yang diizinkan.
+
+
+---
+
+## 6. Progress Milestone 3 (v0.3) — Ringkasan Autentikasi, Alasan Mitigasi, dan Laporan Pengujian Keamanan
+
+### a. Ringkasan Konfigurasi Autentikasi dan Pertahanan Berlapis
+- **Pustaka & Penyimpanan Sesi:** `better-auth@1.7.30` pada [`lib/auth.ts`](../lib/auth.ts) dengan adaptor Prisma 7 PostgreSQL (`model User`, `Session`, `Account`, `Verification` pada `prisma/schema.prisma`). Sesi disimpan di sisi server (masa berlaku 7 hari) dan dikirim ke peramban lewat cookie `better-auth.session_token` beratribut `HttpOnly` (dan `Secure` di produksi).
+- **Kata Sandi & Proteksi Eskalasi Peran:** Hash kata sandi menggunakan `scrypt` bawaan Better Auth (`minPasswordLength: 8`, `maxPasswordLength: 128`). Kolom `user.role` memakai `defaultValue: "PENGGUNA"` dan `input: false` sehingga pendaftaran publik tidak pernah dapat menyuntikkan peran `ADMIN`. Promosi `ADMIN` hanya dijalankan dari skrip server [`prisma/jadikan-admin.ts`](../prisma/jadikan-admin.ts).
+- **Pertahanan Berlapis (Anti Bypass `proxy.ts` / CVE-2025-29927):** [`proxy.ts`](../proxy.ts) hanya berperan sebagai pengalihan UX awal untuk `/dasbor` dan `/tambah`. Seluruh pemeriksaan autentikasi, izin RBAC (`boleh()`), dan kepemilikan (`pemilikId`) tetap ditegakkan secara mandiri di sisi server pada Data Access Layer ([`lib/dal.ts`](../lib/dal.ts)), seluruh Route Handlers (`/api/v1/kos`, `/api/v1/kos/[id]`, `/api/v1/pengguna`), serta seluruh Server Actions (`app/dasbor/actions.ts`, `app/kos/actions.ts`, `app/actions.ts`).
+
+### b. Alasan Pemilihan Mitigasi Tiap Kategori OWASP
+- **A01 (`updateMany` + `pemilikId` + respons `404` + `z.strictObject`):** Memasukkan filter kepemilikan langsung ke klausa `WHERE` mencegah *race condition* (TOCTOU) dan *object-level bypass*; respons `404` mencegah *ID enumeration*; `z.strictObject` menutup *mass assignment* properti asing seperti `pemilikId`.
+- **A05 (Prisma query builder + JSX escaping):** Kueri terparameter memisahkan data dari sintaks SQL secara mutlak tanpa `$queryRawUnsafe`, sedangkan rendering JSX standar React + `whitespace-pre-line` menghilangkan risiko Stored XSS tanpa mengorbankan format baris baru.
+- **A02 (CSP statis di `next.config.ts` + `poweredByHeader: false`):** Mempertahankan kompatibilitas Next.js 16 Cache Components (`use cache` & `partialPrefetching`) sembari menutup *clickjacking* (`frame-ancestors 'none'`), *MIME sniffing* (`nosniff`), `object-src 'none'`, dan menyembunyikan identitas framework.
+- **A03 (`npm audit fix` tanpa `--force` + `npm ci` + `npm audit signatures`):** Menutup kerentanan `critical`/`moderate` secara aman tanpa *breaking downgrade* pada Prisma 7, memastikan keutuhan lockfile, dan memverifikasi tanda tangan kriptografis seluruh 555 paket.
+- **A07 (`rateLimit` 5 percobaan/60 detik per IP + pesan galat seragam):** Menghambat *brute-force* dan *account enumeration* pada `/api/auth/sign-in/email` tanpa mengganggu pengguna sah.
+- **A09 (`catatKejadian` JSON satu baris + `samarkanEmail`):** Mencegah *log injection* (karakter newline di-escape oleh `JSON.stringify`) dan menjamin tidak ada kata sandi, token sesi, cookie, atau email utuh yang bocor ke log server.
+
+### c. Laporan Pengujian Keamanan Milestone 3 (v0.3)
+Seluruh pengujian dilaksanakan pada lingkungan lokal (`http://localhost:3000` dan basis data uji `produk_test`) menggunakan akun dan data sintetis (`@contoh.test`).
+
+| No | Kategori / Skenario Pengujian | Metode / Alat | Hasil yang Diharapkan | Hasil Aktual | Status |
+| :-: | :--- | :--- | :--- | :--- | :---: |
+| 1 | Akses tanpa sesi ke `DELETE /api/v1/kos/{id}`, `PATCH /api/v1/kos/{id}`, `GET /api/v1/pengguna` | Vitest (`akses-kos.test.ts`, `kos-idor.test.ts`) | Ditolak `401 Unauthorized` berformat Problem Details | Seluruhnya mengembalikan `401` | ✅ Lulus |
+| 2 | Akses peran tidak sesuai (`PENGGUNA` memanggil `GET /api/v1/pengguna`) | Vitest (`akses-kos.test.ts`) | Ditolak `403 Forbidden`; `ADMIN` mendapat `200 OK` | `PENGGUNA` → `403`, `ADMIN` → `200` | ✅ Lulus |
+| 3 | Akses objek milik pengguna lain / IDOR (`PATCH` & `DELETE /api/v1/kos/{id}` oleh `PENGGUNA` non-pemilik) | `curl` ([`a01-sesudah.txt`](bukti/a01-sesudah.txt)) & Vitest (`kos-idor.test.ts`, `akses-kos.test.ts`) | Ditolak `404 Not Found` (bukan `200`), data Ani tidak berubah; Ani & `ADMIN` tetap `200`/`204` | Budi → `404`, Ani → `200`, `ADMIN` → `200`/`204` | ✅ Lulus |
+| 4 | Pemanggilan langsung Server Action `hapusKos` tanpa sesi dan oleh pengguna lain (IDOR) | Vitest (`hapus-kos.test.ts`) | Data tetap utuh di DB; hanya pemilik sah yang dapat menghapus | 3/3 kasus lulus (baris DB utuh pada tanpa sesi & IDOR) | ✅ Lulus |
+| 5 | Injeksi SQL `q=%' OR 1=1 -- ` pada `GET /api/v1/kos?q=` | `curl` ([`a05-sql-sebelum.txt`](bukti/a05-sql-sebelum.txt) → [`a05-sql-sesudah.txt`](bukti/a05-sql-sesudah.txt)) | Data `tersedia: false` tidak bocor, hasil `{"data":[]}` | Mengembalikan `{"data":[]}` | ✅ Lulus |
+| 6 | Stored XSS `<img src=x onerror="alert('XSS ' + document.domain)">` pada `/kos/42` | Browser ([`a05-xss-sebelum.png`](bukti/a05-xss-sebelum.png) → [`a05-xss-sesudah.png`](bukti/a05-xss-sesudah.png)) | Tidak ada dialog JS; payload tampil sebagai teks ter-escape | 0 dialog, `imgCount: 0`, teks tampil literal | ✅ Lulus |
+| 7 | Pemeriksaan security headers & penghapusan `X-Powered-By` | `node scripts/cek-header.mjs` ([`a02-sesudah.txt`](bukti/a02-sesudah.txt)) | 4 header wajib `OK`, `x-powered-by` hilang, exit code `0` | 4 `OK`, tanpa `x-powered-by`, exit `0` | ✅ Lulus |
+| 8 | Audit dependensi & verifikasi tanda tangan paket | `npm audit`, `npm ci`, `npm audit signatures` ([`a03-sesudah.txt`](bukti/a03-sesudah.txt)) | Kerentanan `critical`/`moderate` nol, 555/555 signatures valid | 0 critical, 0 moderate, 555/555 signatures valid, `next@16.5.3` | ✅ Lulus |
+| 9 | *Brute-force* 8 percobaan login salah ke `/api/auth/sign-in/email` | `curl` ([`a07-sesudah.txt`](bukti/a07-sesudah.txt)) | 5× `401` lalu 3× `429 Too Many Requests` + `x-retry-after` | 5× `401`, 3× `429` (`x-retry-after: 60`) | ✅ Lulus |
+| 10 | Pencatatan kejadian `login_gagal` dan `akses_ditolak` tanpa data sensitif | Log server ([`a09-sesudah.txt`](bukti/a09-sesudah.txt)) | Baris JSON memuat `waktu`, `jenis`, `email` tersamar/`userId`, tanpa kata sandi/cookie | 5 baris `login_gagal` (`b***@contoh.test`) + 1 baris `akses_ditolak` | ✅ Lulus |

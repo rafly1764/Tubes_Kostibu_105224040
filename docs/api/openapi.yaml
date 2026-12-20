@@ -2,32 +2,43 @@ openapi: 3.1.0
 info:
   title: Katalog Kosibu API
   version: 0.3.0
-  description: API produk praktikum Kosibu. Semua galat memakai Problem Details (RFC 9457).
+  description: >-
+    RESTful API v1 produk Kosibu (Milestone 3 / v0.3). Seluruh galat memakai
+    format Problem Details (RFC 9457) dengan media type application/problem+json.
+    Endpoint mutasi dan administrasi dilindungi sesi cookie Better Auth serta
+    otorisasi berbasis peran (PENGGUNA dan ADMIN) dan kepemilikan objek.
   license: { name: MIT, identifier: MIT }
 servers:
   - url: http://localhost:3000/api/v1
-security: [] # belum ada autentikasi; diisi pada Modul 10
+security: []
 
 paths:
   /kos:
     get:
-      summary: Daftar kos dengan paginasi
+      summary: Daftar kos dengan paginasi atau pencarian terparameter
       operationId: daftarKos
+      security: []
       parameters:
         - { name: halaman, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: batas, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
         - { name: tipe, in: query, schema: { $ref: "#/components/schemas/TipeKos" } }
+        - { name: q, in: query, description: Kata kunci pencarian nama kos tersedia, schema: { type: string, maxLength: 50 } }
       responses:
         "200":
-          description: Satu halaman kos
+          description: Satu halaman kos atau hasil pencarian kos tersedia
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/HalamanKos" }
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/HalamanKos"
+                  - $ref: "#/components/schemas/HasilCariKos"
         "400": { $ref: "#/components/responses/Problem" }
 
     post:
-      summary: Membuat kos baru
+      summary: Membuat kos baru (wajib login, pemilikId diambil dari sesi)
       operationId: buatKos
+      security:
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -42,6 +53,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Kos" }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
 
@@ -51,6 +64,7 @@ paths:
     get:
       summary: Detail satu kos
       operationId: ambilKos
+      security: []
       responses:
         "200":
           description: Kos ditemukan
@@ -61,8 +75,10 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
 
     patch:
-      summary: Mengubah sebagian field kos
+      summary: Mengubah sebagian field kos (pemilik kos atau ADMIN)
       operationId: ubahKos
+      security:
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -75,17 +91,21 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Kos" }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
 
     delete:
-      summary: Menghapus satu kos
+      summary: Menghapus satu kos (pemilik kos atau ADMIN)
       operationId: hapusKos
+      security:
+        - cookieAuth: []
       responses:
         "204":
           description: Kos berhasil dihapus
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
@@ -95,6 +115,7 @@ paths:
     get:
       summary: Daftar ulasan milik satu kos
       operationId: daftarUlasanKos
+      security: []
       responses:
         "200":
           description: Daftar ulasan kos
@@ -112,11 +133,12 @@ paths:
 
   /cuaca:
     get:
-      summary: Suhu terkini di sekitar kampus
+      summary: Suhu terkini di sekitar kampus (integrasi Open-Meteo)
       operationId: ambilCuaca
+      security: []
       responses:
         "200":
-          description: Data suhu tersedia
+          description: Data suhu tersedia (header Cache-Control no-store)
           content:
             application/json:
               schema:
@@ -132,13 +154,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /pengguna:
+    get:
+      summary: Daftar pengguna terdaftar khusus peran ADMIN
+      operationId: daftarPengguna
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Daftar ringkas akun pengguna (DTO minimal tanpa kredensial)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/PenggunaRingkas" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Cookie sesi HttpOnly yang diterbitkan oleh Better Auth (/api/auth/sign-in/email).
+
   parameters:
     IdKos:
       { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
 
   schemas:
     TipeKos: { type: string, enum: [Putra, Putri, Campuran] }
+    PeranPengguna: { type: string, enum: [PENGGUNA, ADMIN] }
 
     KosBaru:
       type: object
@@ -152,6 +203,7 @@ components:
     KosUbah:
       type: object
       minProperties: 1
+      additionalProperties: false
       properties:
         nama: { type: string, minLength: 3, maxLength: 80 }
         tipe: { $ref: "#/components/schemas/TipeKos" }
@@ -166,6 +218,17 @@ components:
           properties:
             id: { type: integer }
             dibuatPada: { type: string, format: date-time }
+            pemilikId: { type: [string, "null"] }
+
+    KosRingkas:
+      type: object
+      required: [id, nama, tipe, deskripsi, tersedia]
+      properties:
+        id: { type: integer }
+        nama: { type: string }
+        tipe: { $ref: "#/components/schemas/TipeKos" }
+        deskripsi: { type: string }
+        tersedia: { type: boolean }
 
     HalamanKos:
       type: object
@@ -182,6 +245,14 @@ components:
             batas: { type: integer, minimum: 1, maximum: 50 }
             total: { type: integer, minimum: 0 }
 
+    HasilCariKos:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/KosRingkas" }
+
     Ulasan:
       type: object
       required: [id, namaPenyewa, nilai, komentar, dibuatPada, kosId]
@@ -192,6 +263,15 @@ components:
         komentar: { type: string, minLength: 3, maxLength: 280 }
         dibuatPada: { type: string, format: date-time }
         kosId: { type: integer }
+
+    PenggunaRingkas:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/PeranPengguna" }
 
     Problem:
       type: object
