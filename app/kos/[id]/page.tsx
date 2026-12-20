@@ -72,7 +72,10 @@ async function DetailKosDb({
       <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
         {kos.nama}
       </h1>
-      <p className="mt-3 leading-relaxed text-slate-600">{kos.deskripsi}</p>
+      {/* AMAN: React meng-escape teks; baris baru diatur oleh CSS */}
+      <p className="mt-3 whitespace-pre-line leading-relaxed text-slate-600">
+        {kos.deskripsi}
+      </p>
 
       <section className="mt-8 border-t border-slate-100 pt-6">
         <h2 className="mb-4 text-xl font-bold text-slate-900">

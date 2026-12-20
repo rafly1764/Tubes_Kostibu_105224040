@@ -3,12 +3,13 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/dal";
+import { cariKos } from "@/lib/dal/kos";
 import { boleh } from "@/lib/otorisasi";
 import { buatKosMilik } from "@/lib/layanan/kos";
 import { bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosBaru, skemaKueriKos } from "@/lib/skema";
 
-// GET /api/v1/kos?halaman=1&batas=10&tipe=Putri (katalog publik)
+// GET /api/v1/kos?halaman=1&batas=10&tipe=Putri&q=panel (katalog publik)
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const kueri = skemaKueriKos.safeParse(Object.fromEntries(searchParams));
@@ -19,7 +20,11 @@ export async function GET(request: Request) {
     });
   }
 
-  const { halaman, batas, tipe } = kueri.data;
+  const { halaman, batas, tipe, q } = kueri.data;
+  if (q) {
+    const data = await cariKos(q);
+    return Response.json({ data });
+  }
   const where = tipe ? { tipe } : {};
   const [data, total] = await prisma.$transaction([
     prisma.kos.findMany({

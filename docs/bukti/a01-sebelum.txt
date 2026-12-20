@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-type: application/json
+Date: Thu, 17 Dec 2026 15:52:10 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"id":42,"nama":"Diubah oleh Budi","tipe":"Putri","deskripsi":"Kos nyaman milik Ani untuk uji lab.","tersedia":true,"dibuatPada":"2026-12-17T22:52:04.948Z","pemilikId":"0rZOuByEwCXB7pEo7a0qCfn7YBeE3p4T"}

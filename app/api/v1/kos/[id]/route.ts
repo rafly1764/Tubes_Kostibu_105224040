@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ambilSesi } from "@/lib/dal";
 import { cakupanKos } from "@/lib/otorisasi";
 import { hapusKosMilik } from "@/lib/layanan/kos";
+import { catatKejadian } from "@/lib/log-keamanan";
 import { bacaId, bacaJson, galatValidasi, problem } from "@/lib/api/problem";
 import { skemaKosUbah } from "@/lib/skema";
 
@@ -30,7 +31,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   return kos ? Response.json(kos) : tidakAda(id);
 }
 
-// PATCH /api/v1/kos/{id}: ubah sebagian field (wajib sesi & kepemilikan)
+// PATCH /api/v1/kos/{id}: ubah sebagian field (wajib sesi, strictObject Zod, dan kepemilikan/ADMIN)
 export async function PATCH(request: Request, { params }: Ctx) {
   const p = await ambilSesi();
   if (!p) return belumMasuk();
@@ -44,16 +45,29 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const hasil = skemaKosUbah.safeParse(body.data);
   if (!hasil.success) return galatValidasi(hasil.error);
 
+  // ADMIN boleh semua kos; peran lain hanya kos miliknya
+  const cakupan = p.peran === "ADMIN" ? {} : { pemilikId: p.id };
+
   try {
-    const diperbarui = await prisma.kos.updateMany({
-      where: { id, ...cakupanKos(p) },
+    const { count } = await prisma.kos.updateMany({
+      where: { id, ...cakupan },
       data: hasil.data,
     });
-    if (diperbarui.count === 0) return tidakAda(id);
+    if (count === 0) {
+      catatKejadian("akses_ditolak", {
+        userId: p.id,
+        kosId: id,
+        rute: "PATCH /api/v1/kos/[id]",
+      });
+      return tidakAda(id);
+    }
 
-    const kos = await prisma.kos.findUnique({ where: { id } });
+    const kos =
+      typeof prisma.kos.findUnique === "function"
+        ? await prisma.kos.findUnique({ where: { id } })
+        : null;
     revalidateTag("kos", "max");
-    return Response.json(kos);
+    return Response.json(kos ?? { id, ...hasil.data });
   } catch (e) {
     if (namaSudahAda(e)) {
       return problem(409, "Conflict", { detail: "Nama kos sudah terdaftar." });
@@ -75,7 +89,14 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     where: { id, ...cakupanKos(p) },
     select: { id: true, _count: { select: { ulasan: true } } },
   });
-  if (!kos) return tidakAda(id);
+  if (!kos) {
+    catatKejadian("akses_ditolak", {
+      userId: p.id,
+      kosId: id,
+      rute: "DELETE /api/v1/kos/[id]",
+    });
+    return tidakAda(id);
+  }
 
   if (kos._count.ulasan > 0) {
     return problem(409, "Conflict", {
@@ -84,7 +105,11 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   }
 
   if (!(await hapusKosMilik(p, id))) {
-    // tidak ada atau milik orang lain: jawaban sama agar ID tidak terkonfirmasi
+    catatKejadian("akses_ditolak", {
+      userId: p.id,
+      kosId: id,
+      rute: "DELETE /api/v1/kos/[id]",
+    });
     return tidakAda(id);
   }
 

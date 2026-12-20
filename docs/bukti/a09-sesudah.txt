@@ -1,0 +1,6 @@
+{"waktu":"2026-12-20T13:39:32.385Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-20T13:39:32.530Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-20T13:39:32.649Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-20T13:39:32.766Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-20T13:39:32.882Z","jenis":"login_gagal","email":"b***@contoh.test","rute":"/sign-in/email"}
+{"waktu":"2026-12-20T13:39:35.134Z","jenis":"akses_ditolak","userId":"mRWtD3P8qlZ0OUQ2O665QDcLeZIywX0H","kosId":42,"rute":"PATCH /api/v1/kos/[id]"}
