@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { sesiWajib } from "@/lib/dal";
 import { daftarKosMilik } from "@/lib/layanan/kos";
+import { daftarRegistriKunciPublik } from "@/lib/kripto/manajemen-kunci";
+import PanelManajemenKunci from "@/components/PanelManajemenKunci";
 import { FormHapusKos } from "./form-hapus-kos";
 
 export const metadata: Metadata = { title: "Dasbor Kos Saya | Kosibu" };
@@ -50,13 +52,24 @@ export default function HalamanDasbor() {
 async function DaftarMilik() {
   const p = await sesiWajib(); // tanpa sesi: alihkan ke /masuk
   const daftarKos = await daftarKosMilik(p); // ADMIN melihat semua kos
+  let kunciPublik: ReturnType<typeof daftarRegistriKunciPublik> = [];
+  if (p.peran === "ADMIN") {
+    try {
+      kunciPublik = daftarRegistriKunciPublik();
+    } catch {
+      kunciPublik = [];
+    }
+  }
 
   if (daftarKos.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <p className="text-sm text-slate-500">
-          Belum ada data kos yang Anda kelola.
-        </p>
+      <div>
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-sm text-slate-500">
+            Belum ada data kos yang Anda kelola.
+          </p>
+        </div>
+        {p.peran === "ADMIN" && <PanelManajemenKunci kunciAwal={kunciPublik} />}
       </div>
     );
   }
@@ -100,6 +113,7 @@ async function DaftarMilik() {
           </li>
         ))}
       </ul>
+      {p.peran === "ADMIN" && <PanelManajemenKunci kunciAwal={kunciPublik} />}
     </div>
   );
 }

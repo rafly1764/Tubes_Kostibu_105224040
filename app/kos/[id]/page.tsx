@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { tandatanganiSertifikatKos } from "@/lib/kripto/tanda-tangan";
 import FormUlasan from "@/components/FormUlasan";
 import TombolHapusKos from "@/components/TombolHapusKos";
+import VerifikasiSertifikatKos from "@/components/VerifikasiSertifikatKos";
 
 const warnaTipe: Record<"Putra" | "Putri" | "Campuran", string> = {
   Putra: "bg-sky-50 text-sky-700 ring-sky-600/20",
@@ -32,6 +34,13 @@ async function DetailKosDb({
   });
 
   if (!kos) notFound();
+
+  let sertifikat = null;
+  try {
+    sertifikat = tandatanganiSertifikatKos(kos);
+  } catch {
+    sertifikat = null;
+  }
 
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
@@ -76,6 +85,8 @@ async function DetailKosDb({
       <p className="mt-3 whitespace-pre-line leading-relaxed text-slate-600">
         {kos.deskripsi}
       </p>
+
+      <VerifikasiSertifikatKos sertifikat={sertifikat} />
 
       <section className="mt-8 border-t border-slate-100 pt-6">
         <h2 className="mb-4 text-xl font-bold text-slate-900">

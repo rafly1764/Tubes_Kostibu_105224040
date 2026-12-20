@@ -175,6 +175,136 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /kos/{id}/sertifikat:
+    parameters:
+      - $ref: "#/components/parameters/IdKos"
+    get:
+      summary: Menerbitkan sertifikat digital Ed25519 untuk data kos
+      operationId: terbitkanSertifikatKos
+      security: []
+      responses:
+        "200":
+          description: Sertifikat digital Ed25519 beserta sidik jari SHA-256
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SertifikatKos" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /kos/{id}/sertifikat/verifikasi:
+    parameters:
+      - $ref: "#/components/parameters/IdKos"
+    post:
+      summary: Memverifikasi sertifikat digital Ed25519 kos (fail-closed)
+      operationId: verifikasiSertifikatKos
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SertifikatKos" }
+      responses:
+        "200":
+          description: Sertifikat digital sah dan sesuai data kos terkini
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid, status, kid, fingerprint, statusKunci, detail]
+                properties:
+                  valid: { type: boolean }
+                  status: { type: string, enum: [TERVERIFIKASI] }
+                  kid: { type: string }
+                  fingerprint: { type: string }
+                  statusKunci: { $ref: "#/components/schemas/StatusKunci" }
+                  detail: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /kripto/kunci-publik:
+    get:
+      summary: Registri kunci publik Ed25519 beserta sidik jari SHA-256 dan statusnya
+      operationId: daftarKunciPublik
+      security: []
+      responses:
+        "200":
+          description: Daftar kunci publik resmi Kosibu (tanpa kunci privat)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/KunciPublikRegistri" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /kripto/kunci/rotasi:
+    post:
+      summary: Rotasi kunci Ed25519 terjadwal (khusus ADMIN)
+      operationId: rotasiKunciEd25519
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Kunci baru ACTIVE diterbitkan dan kunci lama menjadi RETIRED_VERIFY_ONLY
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pesan, kunciBaru]
+                properties:
+                  pesan: { type: string }
+                  kunciLama:
+                    oneOf:
+                      - $ref: "#/components/schemas/KunciPublikRegistri"
+                      - type: "null"
+                  kunciBaru: { $ref: "#/components/schemas/KunciPublikRegistri" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /kripto/kunci/kompromi:
+    post:
+      summary: Mencabut kunci Ed25519 terkompromi dan menerbitkan pengganti aktif (khusus ADMIN)
+      operationId: kompromiKunciEd25519
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kid, alasan]
+              additionalProperties: false
+              properties:
+                kid: { type: string, minLength: 5, maxLength: 120 }
+                alasan: { type: string, minLength: 5, maxLength: 200 }
+      responses:
+        "200":
+          description: Kunci ditandai COMPROMISED dan kunci pengganti ACTIVE diterbitkan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pesan, kunciTerkompromi]
+                properties:
+                  pesan: { type: string }
+                  kunciTerkompromi: { $ref: "#/components/schemas/KunciPublikRegistri" }
+                  kunciPengganti:
+                    oneOf:
+                      - $ref: "#/components/schemas/KunciPublikRegistri"
+                      - type: "null"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -272,6 +402,49 @@ components:
         name: { type: string }
         email: { type: string, format: email }
         role: { $ref: "#/components/schemas/PeranPengguna" }
+
+    StatusKunci:
+      type: string
+      enum: [ACTIVE, RETIRED_VERIFY_ONLY, COMPROMISED]
+
+    KunciPublikRegistri:
+      type: object
+      required: [kid, algoritma, fingerprint, publicKeyPem, status, dibuatPada]
+      properties:
+        kid: { type: string }
+        algoritma: { type: string, enum: [Ed25519] }
+        fingerprint: { type: string }
+        publicKeyPem: { type: string }
+        status: { $ref: "#/components/schemas/StatusKunci" }
+        dibuatPada: { type: string, format: date-time }
+        dirotasiPada: { type: [string, "null"], format: date-time }
+        dicabutPada: { type: [string, "null"], format: date-time }
+        alasanCabut: { type: [string, "null"] }
+
+    SertifikatKos:
+      type: object
+      required: [algoritma, kid, fingerprint, payload, signature]
+      properties:
+        algoritma: { type: string, enum: [Ed25519] }
+        kid: { type: string }
+        fingerprint: { type: string }
+        signature: { type: string }
+        payload:
+          type: object
+          required:
+            [versi, kosId, nama, tipe, deskripsi, tersedia, pemilikId, dibuatPada, diterbitkanPada, kid, fingerprint]
+          properties:
+            versi: { type: integer, enum: [1] }
+            kosId: { type: integer, minimum: 1 }
+            nama: { type: string }
+            tipe: { $ref: "#/components/schemas/TipeKos" }
+            deskripsi: { type: string }
+            tersedia: { type: boolean }
+            pemilikId: { type: [string, "null"] }
+            dibuatPada: { type: string, format: date-time }
+            diterbitkanPada: { type: string, format: date-time }
+            kid: { type: string }
+            fingerprint: { type: string }
 
     Problem:
       type: object

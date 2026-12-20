@@ -169,3 +169,13 @@ Seluruh **7 berkas uji (37 kasus uji)** pada basis data uji terpisah `produk_tes
 - **Dokumentasi Keamanan, Matriks Akses, Risiko OWASP, & Risiko Residual:** [`docs/keamanan.md`](docs/keamanan.md)
 - **Bukti Pengujian Keamanan (Sebelum & Sesudah):** [`docs/bukti/`](docs/bukti/) (`a01-*`, `a02-*`, `a03-*`, `a05-sql-*`, `a05-xss-*.png`, `a07-*`, `a09-sesudah.txt`)
 - **Laporan Praktikum Pendukung:** [`modul-08.md`](docs/praktikum/modul-08.md), [`modul-09.md`](docs/praktikum/modul-09.md), [`modul-10.md`](docs/praktikum/modul-10.md), dan [`modul-11.md`](docs/praktikum/modul-11.md)
+
+
+### 7. Integrasi Kriptografi Kunci Publik & Manajemen Kunci (Kriptografi Tugas 3 — v0.3)
+- **Mekanisme Kunci Publik (Bagian A):** Penandatanganan dan verifikasi *fail-closed* **Sertifikat Keaslian Data Kos** berbasis **Ed25519 (RFC 8032)** + sidik jari kunci publik **SHA-256 SPKI DER** pada alur utama (`/kos/[id]`, `GET /api/v1/kos/{id}/sertifikat`, `POST /api/v1/kos/{id}/sertifikat/verifikasi`, [`lib/kripto/tanda-tangan.ts`](lib/kripto/tanda-tangan.ts)).
+- **Manajemen Siklus Hidup Kunci (Bagian B):** Pembangkitan pasangan kunci Ed25519, pembungkusan kunci privat menggunakan **AES-256-GCM + HKDF-SHA256** (`AAD = kosibu:kid:<kid>`), registri kunci publik (`GET /api/v1/kripto/kunci-publik`), rotasi terjadwal *zero-downtime* (`POST /api/v1/kripto/kunci/rotasi`), dan penanganan kompromi kunci darurat (`POST /api/v1/kripto/kunci/kompromi`, panel `ADMIN` pada `/dasbor`, [`lib/kripto/manajemen-kunci.ts`](lib/kripto/manajemen-kunci.ts)).
+- **Dokumentasi & Pengujian Kriptografi (13 Uji Otomatis Vitest, total 9 berkas / 50 uji lulus):**
+  - Rancangan, tabel peran kunci, diagram alur data, dan hasil uji: [`docs/kriptografi/tugas-03.md`](docs/kriptografi/tugas-03.md)
+  - Keputusan desain & perbandingan alternatif + benchmark: [`KEPUTUSAN.md`](KEPUTUSAN.md)
+  - Catatan penggunaan AI: [`AI_LOG.md`](AI_LOG.md)
+  - Berkas uji: [`tests/kripto/tanda-tangan-kos.test.ts`](tests/kripto/tanda-tangan-kos.test.ts) (7/7 lulus) & [`tests/kripto/manajemen-kunci.test.ts`](tests/kripto/manajemen-kunci.test.ts) (6/6 lulus)

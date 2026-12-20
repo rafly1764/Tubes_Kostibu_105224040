@@ -48,3 +48,20 @@
   - Pembuatan helper `problem()`, `galatValidasi()`, `bacaJson()`, dan `bacaId()` di `lib/api/problem.ts` serta tiga berkas `route.ts` di bawah `app/api/v1/kos`.
 - **Cara Memeriksa Kebenaran:** Menjalankan `npx prisma db seed`, menguji 16 kasus permintaan positif dan negatif menggunakan `curl -i` terhadap server Next.js lokal (memastikan status `200`, `201`, `204`, `400`, `404`, `405`, `409`, `422` beserta header `Location` dan `Content-Type: application/problem+json`), menjalankan `npx @redocly/cli lint docs/api/openapi.yaml` hingga valid tanpa galat, serta memastikan `npx tsc --noEmit` dan `npm run lint` lulus bersih.
 
+
+---
+
+# Log Penggunaan AI (Kriptografi — Tugas 3: Kunci Publik & Manajemen Kunci)
+
+- **Alat yang Digunakan:** Antigravity / Gemini.
+- **Tujuan Penggunaan:** Merancang dan mengintegrasikan fitur Sertifikat Keaslian Data Kos berbasis tanda tangan digital **Ed25519 (RFC 8032)** beserta pengelolaan siklus hidup kunci (pembangkitan, pembungkusan AES-256-GCM + HKDF-SHA256, rotasi terjadwal, dan penanganan kompromi kunci) ke dalam alur utama aplikasi Kosibu, menyusun 13 skenario pengujian otomatis Vitest, serta melengkapi dokumentasi `docs/kriptografi/tugas-03.md` dan `KEPUTUSAN.md`.
+- **Ringkasan Perintah (Prompt):** "Kerjakan Tugas 3 Kriptografi (Integrasi Kriptografi Kunci Publik dan Manajemen Kunci) pada proyek Kosibu di branch `main` untuk tag `v0.3` sesuai rubrik R3 (Bagian A1–A3 dan Bagian B1–B4), tanpa menghapus isi dokumen lama pada `KEPUTUSAN.md`, `AI_LOG.md`, dan `README.md`."
+- **Bagian yang Dipakai/Diubah:**
+  - Modul inti server-only [`lib/kripto/manajemen-kunci.ts`](lib/kripto/manajemen-kunci.ts) (key wrapping AES-256-GCM + HKDF + AAD `kid`, sidik jari SHA-256 SPKI DER, rotasi `RETIRED_VERIFY_ONLY`, pencabutan darurat `COMPROMISED`) dan [`lib/kripto/tanda-tangan.ts`](lib/kripto/tanda-tangan.ts) (Ed25519 kanonik & verifikasi *fail-closed*).
+  - Lima Route Handlers (`/api/v1/kos/[id]/sertifikat`, `/api/v1/kos/[id]/sertifikat/verifikasi`, `/api/v1/kripto/kunci-publik`, `/api/v1/kripto/kunci/rotasi`, `/api/v1/kripto/kunci/kompromi`) serta integrasi antarmuka [`components/VerifikasiSertifikatKos.tsx`](components/VerifikasiSertifikatKos.tsx) pada `/kos/[id]` dan [`components/PanelManajemenKunci.tsx`](components/PanelManajemenKunci.tsx) khusus `ADMIN` pada `/dasbor`.
+  - Penyesuaian helper `bacaId()` pada route sertifikat dan verifikasi setelah pengujian awal mendeteksi tipe kembalian `number | null`.
+  - Pengujian otomatis [`tests/kripto/tanda-tangan-kos.test.ts`](tests/kripto/tanda-tangan-kos.test.ts) (7 skenario) dan [`tests/kripto/manajemen-kunci.test.ts`](tests/kripto/manajemen-kunci.test.ts) (6 skenario), serta dokumen [`docs/kriptografi/tugas-03.md`](docs/kriptografi/tugas-03.md) dan pembaruan [`KEPUTUSAN.md`](KEPUTUSAN.md).
+- **Cara Memeriksa Kebenaran:**
+  1. Menjalankan langsung `npx vitest run tests/kripto --reporter=verbose` (13/13 pengujian lulus, termasuk uji negatif tampering, kunci penyerang, sidik jari palsu, rotasi, kompromi kunci, dan penolakan RBAC `401`/`403`) serta `npx vitest run` secara keseluruhan (50/50 lulus).
+  2. Menjalankan benchmark lokal `node:crypto` untuk memverifikasi angka ukuran kunci/tanda tangan dan kecepatan Ed25519 vs ECDSA P-256 vs RSA-PSS 2048 pada `KEPUTUSAN.md`.
+  3. Memverifikasi tidak ada kunci privat, token, atau rahasia yang terlacak Git (`git ls-files`, pemeriksaan `.env.example`, dan pengecekan `PRIVATE KEY` tidak muncul di respons `/api/v1/kripto/kunci-publik`).
