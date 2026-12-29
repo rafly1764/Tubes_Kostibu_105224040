@@ -28,8 +28,8 @@ const json = (body: unknown): RequestInit => ({
 let id = "";
 
 beforeEach(async () => {
-  if (!process.env.DATABASE_URL?.includes("produk_test")) {
-    throw new Error("Pengujian wajib memakai basis data produk_test.");
+  if (!/(_uji|produk_test)/.test(process.env.DATABASE_URL ?? "")) {
+    throw new Error("Pengujian wajib memakai basis data uji (produk_uji).");
   }
   await prisma.ulasan.deleteMany();
   await prisma.kos.deleteMany();

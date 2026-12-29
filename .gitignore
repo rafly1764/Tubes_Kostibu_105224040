@@ -33,6 +33,7 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!.env.test.example
 /generated/prisma
 
 # vercel
@@ -46,3 +47,9 @@ next-env.d.ts
 
 # lab security cookies (Modul 11)
 .lab/
+
+# automated testing & Playwright (Modul 12)
+.vitest/
+test-results/
+playwright-report/
+playwright/.auth/

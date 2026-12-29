@@ -2,8 +2,8 @@ import { z } from "zod";
 
 export const opsiTipeKos = ["Putra", "Putri", "Campuran"] as const;
 
-// Aturan field bersama: formulir Modul 5/7 dan API Modul 8
-export const skemaKosDasar = z.object({
+// Aturan field bersama: formulir Modul 5/7 dan API Modul 8 (strictObject tolak field asing / mass assignment)
+export const skemaKosDasar = z.strictObject({
   nama: z
     .string()
     .trim()

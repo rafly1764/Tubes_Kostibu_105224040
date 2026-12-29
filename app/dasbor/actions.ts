@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
 import { boleh } from "@/lib/otorisasi";
@@ -39,7 +39,7 @@ export async function hapusKos(
   }
 
   revalidatePath("/dasbor");
-  revalidateTag("kos", "max");
+  updateTag("kos");
   return { pesan: "Kos dihapus." };
 }
 
@@ -52,7 +52,11 @@ export async function buatKos(
 
   if (!boleh(p, "kos:buat")) return { pesan: "Akses ditolak." }; // 2. izin
 
-  const h = skemaKosDasar.safeParse(Object.fromEntries(fd)); // 3. validasi tanpa pemilikId
+  const h = skemaKosDasar.safeParse({
+    nama: fd.get("nama"),
+    tipe: fd.get("tipe"),
+    deskripsi: fd.get("deskripsi"),
+  }); // 3. validasi tanpa pemilikId (strictObject)
   if (!h.success) {
     return {
       pesan: "Periksa kembali isian formulir.",
@@ -73,6 +77,6 @@ export async function buatKos(
   }
 
   revalidatePath("/dasbor");
-  revalidateTag("kos", "max");
+  updateTag("kos");
   return { pesan: "Kos tersimpan." };
 }

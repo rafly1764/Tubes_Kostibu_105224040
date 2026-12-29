@@ -46,6 +46,21 @@ export function daftarKosMilik(p: Pengguna) {
   });
 }
 
+// Ambil satu kos hanya jika berada dalam cakupan kepemilikan pengguna
+export function ambilKosMilik(p: Pengguna, id: number) {
+  return prisma.kos.findFirst({
+    where: { id, ...cakupanKos(p) },
+    select: {
+      id: true,
+      nama: true,
+      tipe: true,
+      deskripsi: true,
+      tersedia: true,
+      pemilikId: true,
+    },
+  });
+}
+
 // Hapus kos hanya jika berada dalam cakupan kepemilikan pengguna
 export async function hapusKosMilik(p: Pengguna, id: number) {
   const hasil = await prisma.kos.deleteMany({
